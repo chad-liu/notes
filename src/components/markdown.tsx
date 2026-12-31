@@ -3,6 +3,7 @@ import { Children, cloneElement, createElement, isValidElement, type ReactElemen
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { remarkWikiLinks } from "@/lib/wikilinks";
+import { remarkYouTube } from "@/lib/youtube";
 
 // 瀏覽器解析 HTML 時會丟掉表格內的空白文字節點，
 // 若保留會造成 hydration mismatch，所以先移除
@@ -118,7 +119,7 @@ export default function Markdown({
   return (
     <div className="prose prose-stone dark:prose-invert max-w-none prose-a:text-accent prose-img:rounded-lg">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, [remarkWikiLinks, { links }]]}
+        remarkPlugins={[remarkGfm, [remarkWikiLinks, { links }], remarkYouTube]}
         components={
           shareToken ? sharedComponents(shareToken) : onToggleTask ? withTaskToggle(onToggleTask) : components
         }
