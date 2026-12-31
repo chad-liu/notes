@@ -60,7 +60,7 @@ npx next typegen       # 新增或改名路由後，重新產生路由型別（P
 
 **抓取使用者提供的網址。** 伺服器端抓取任何使用者提供的網址（RSS、網頁剪藏）都必須經過 `lib/safe-fetch.ts`：它會解析 DNS，並在每一次轉址都用 `net.BlockList` 擋掉私有／保留位址，限制回應大小，並解碼 Big5/GBK。`lib/clip.ts` 用 Mozilla Readability（跑在 linkedom 上）擷取文章，再用 turndown 轉成 Markdown。
 
-**Markdown 顯示**（`components/markdown.tsx`）：react-markdown + remark-gfm + `lib/wikilinks.ts` 的 `remarkWikiLinks` 外掛，把 `[[標題]]`／`[[標題|文字]]` 轉成連結（略過程式碼）。傳入 `links` 對照表（`titleKey(title)` → 筆記 id，由 `lib/note-links.ts` 產生）才會標示不存在的目標。站內連結用 `next/link`；外部連結與 `/files/` 會開新分頁。表格標籤會去掉空白文字節點，避免 hydration 不一致。
+**Markdown 顯示**（`components/markdown.tsx`）：react-markdown + remark-gfm + `lib/wikilinks.ts` 的 `remarkWikiLinks` 外掛，把 `[[標題]]`／`[[標題|文字]]` 轉成連結（略過程式碼）。傳入 `links` 對照表（`titleKey(title)` → 筆記 id，由 `lib/note-links.ts` 產生）才會標示不存在的目標。站內連結用 `next/link`；外部連結與 `/files/` 會開新分頁。表格標籤會去掉空白文字節點，避免 hydration 不一致。自成一段的 YouTube 網址（貼上的網址或單獨一行的 `[標題](網址)`）由 `lib/youtube.ts` 的 `remarkYouTube` 換成 youtube-nocookie 播放器；句子中間的連結不動。iframe 的 `referrerPolicy` 設成 `strict-origin-when-cross-origin`，因為 YouTube 收不到 referrer 會拒絕播放，而分享頁整頁是 `no-referrer`。
 
 **匯出**（`lib/export.ts`、`/export/download`）：用 fflate 串流產生 zip。筆記每頁讀 1000 筆，因為 PostgREST 單次請求有筆數上限；其他要讀「全部資料」的查詢也要同樣分頁。
 

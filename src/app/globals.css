@@ -76,3 +76,17 @@ body {
   text-decoration-style: dashed;
   opacity: 0.75;
 }
+
+/* YouTube 內嵌播放器（lib/youtube.ts）：播放器下方附一行小字連結 */
+.prose .youtube-embed {
+  margin: 1.25em 0;
+}
+.prose .youtube-embed-short {
+  text-align: center;
+}
+.prose .youtube-embed-link {
+  display: inline-block;
+  margin-top: 0.35em;
+  font-size: 0.8125em;
+  color: var(--color-stone-500);
+}
