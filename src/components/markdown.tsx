@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Children, cloneElement, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
+import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 import { remarkWikiLinks } from "@/lib/wikilinks";
 import { remarkYouTube } from "@/lib/youtube";
@@ -119,7 +120,7 @@ export default function Markdown({
   return (
     <div className="prose prose-stone dark:prose-invert max-w-none prose-a:text-accent prose-img:rounded-lg">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, [remarkWikiLinks, { links }], remarkYouTube]}
+        remarkPlugins={[remarkGfm, remarkBreaks, [remarkWikiLinks, { links }], remarkYouTube]}
         components={
           shareToken ? sharedComponents(shareToken) : onToggleTask ? withTaskToggle(onToggleTask) : components
         }
