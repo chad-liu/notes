@@ -39,6 +39,7 @@ export default function Sidebar({
 
       <div className="space-y-0.5">
         <NavLink href="/notes">📚 所有筆記</NavLink>
+        <NavLink href="/notes?type=note">📝 筆記</NavLink>
         <NavLink href="/quick">⚡ 速記</NavLink>
         <NavLink href="/journal">📔 日誌</NavLink>
         <NavLink href="/news">📰 新聞</NavLink>
