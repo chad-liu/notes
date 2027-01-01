@@ -62,6 +62,8 @@ npx next typegen       # 新增或改名路由後，重新產生路由型別（P
 
 **Markdown 顯示**（`components/markdown.tsx`）：react-markdown + remark-gfm + remark-breaks（單一換行就顯示成換行，不必照標準 Markdown 空一行或行尾加兩個空白）+ `lib/wikilinks.ts` 的 `remarkWikiLinks` 外掛，把 `[[標題]]`／`[[標題|文字]]` 轉成連結（略過程式碼）。傳入 `links` 對照表（`titleKey(title)` → 筆記 id，由 `lib/note-links.ts` 產生）才會標示不存在的目標。站內連結用 `next/link`；外部連結與 `/files/` 會開新分頁。表格標籤會去掉空白文字節點，避免 hydration 不一致。自成一段的 YouTube 網址（貼上的網址或單獨一行的 `[標題](網址)`）由 `lib/youtube.ts` 的 `remarkYouTube` 換成 youtube-nocookie 播放器；句子中間的連結不動。iframe 的 `referrerPolicy` 設成 `strict-origin-when-cross-origin`，因為 YouTube 收不到 referrer 會拒絕播放，而分享頁整頁是 `no-referrer`。
 
+**可編輯的預覽**（`components/editable-preview.tsx`，只用在筆記的「預覽」模式）：`Markdown` 傳入 `onEditBlock` 時，`rehypeSourceRange` 會在最外層每個區塊標上 `data-source-start/end`（原始內容的字元位置），點區塊就把那段換成 textarea，前後內容分成兩個 `Markdown` 照常顯示（用 `sourceOffset`／`lineOffset` 讓位置與待辦行號對回完整內容）。點連結、勾選框、iframe 等互動元素不會進入編輯；區塊清空就整段刪掉。分享、版本紀錄、垃圾桶頁不傳 `onEditBlock`，維持唯讀。
+
 **匯出**（`lib/export.ts`、`/export/download`）：用 fflate 串流產生 zip。筆記每頁讀 1000 筆，因為 PostgREST 單次請求有筆數上限；其他要讀「全部資料」的查詢也要同樣分頁。
 
 **主題。** 深色模式是在 `globals.css` 的 `html[data-theme="dark"]` 底下覆寫 CSS 變數（`stone` 色階反轉），而不是用 `dark:` class。請用語意化的 `bg-surface`（卡片）和 `text-accent`（綠色文字連結），不要用 `bg-white`／`text-brand-700`，否則深色模式會壞掉。`app/layout.tsx` 裡的 inline script 會在畫面繪製前設定 `data-theme`。

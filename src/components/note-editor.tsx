@@ -13,6 +13,7 @@ import { setTaskChecked } from "@/lib/todos";
 import type { Backlink } from "@/lib/note-links";
 import { NOTE_TYPES, type Note, type Notebook, type NoteType } from "@/lib/types";
 import BacklinksPanel from "./backlinks-panel";
+import EditablePreview from "./editable-preview";
 import Markdown from "./markdown";
 import ShareDialog, { type ShareInfo } from "./share-dialog";
 import TagInput from "./tag-input";
@@ -533,17 +534,16 @@ export default function NoteEditor({
           </div>
         )}
         {mode !== "edit" && (
-          <div
-            onDoubleClick={() => mode === "preview" && setMode("edit")}
-            className="min-h-[60vh] overflow-auto rounded-xl border border-stone-200 bg-surface p-6"
-            title={mode === "preview" ? "雙擊進入編輯" : undefined}
-          >
-            {content.trim() ? (
+          <div className="min-h-[60vh] overflow-auto rounded-xl border border-stone-200 bg-surface p-6">
+            {mode === "preview" ? (
+              // 預覽模式：點一下區塊就能直接編輯
+              <EditablePreview content={content} onChange={updateContent} links={links} onToggleTask={toggleTask} />
+            ) : content.trim() ? (
               <Markdown links={links} onToggleTask={toggleTask}>
                 {content}
               </Markdown>
             ) : (
-              <p className="text-stone-400">（空白筆記，雙擊開始編輯）</p>
+              <p className="text-stone-400">（空白筆記）</p>
             )}
           </div>
         )}
