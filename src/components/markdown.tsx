@@ -89,16 +89,40 @@ function enableCheckboxes(children: ReactNode, onChange: (checked: boolean) => v
   });
 }
 
-function withTaskToggle(onToggleTask: ToggleTask): Components {
+function withTaskToggle(onToggleTask: ToggleTask, lineOffset: number): Components {
   return {
     ...components,
     li: ({ node, children, ...props }) => {
       const line = node?.position?.start.line;
       if (!props.className?.includes("task-list-item") || !line) return <li {...props}>{children}</li>;
-      return <li {...props}>{enableCheckboxes(children, (checked) => onToggleTask(line - 1, checked))}</li>;
+      return (
+        <li {...props}>{enableCheckboxes(children, (checked) => onToggleTask(lineOffset + line - 1, checked))}</li>
+      );
     },
   };
 }
+
+type HastNode = {
+  type: string;
+  properties?: Record<string, unknown>;
+  position?: { start: { offset?: number }; end: { offset?: number } };
+  children?: HastNode[];
+};
+
+/** rehype 外掛：在最外層的每個區塊標上它在原始 Markdown 的範圍（字元位置），讓預覽可以點區塊編輯 */
+function rehypeSourceRange({ offset = 0 }: { offset?: number }) {
+  return (tree: HastNode) => {
+    for (const node of tree.children ?? []) {
+      const start = node.position?.start.offset;
+      const end = node.position?.end.offset;
+      if (node.type !== "element" || start === undefined || end === undefined) continue;
+      node.properties = { ...node.properties, dataSourceStart: offset + start, dataSourceEnd: offset + end };
+    }
+  };
+}
+
+/** 點到這些元素時照原本的行為（開連結、勾待辦、播影片），不進入編輯 */
+const INTERACTIVE = "a, button, input, textarea, select, label, iframe, summary, video, audio";
 
 /**
  * links：[[筆記連結]] 的標題（titleKey）→ 筆記 id。
@@ -110,19 +134,47 @@ export default function Markdown({
   links,
   onToggleTask,
   shareToken,
+  onEditBlock,
+  sourceOffset = 0,
+  lineOffset = 0,
 }: {
   children: string;
   links?: Record<string, string>;
   onToggleTask?: ToggleTask;
   /** 在分享頁顯示時的分享 token */
   shareToken?: string;
+  /** 提供時可以點區塊編輯：回傳該區塊在原始內容的 [start, end)（已加上 sourceOffset） */
+  onEditBlock?: (start: number, end: number) => void;
+  /** children 是完整內容的一段時，這段在完整內容中的起始字元位置與行號（從 0 開始） */
+  sourceOffset?: number;
+  lineOffset?: number;
 }) {
   return (
-    <div className="prose prose-stone dark:prose-invert max-w-none prose-a:text-accent prose-img:rounded-lg">
+    <div
+      className={`prose prose-stone dark:prose-invert max-w-none prose-a:text-accent prose-img:rounded-lg ${
+        onEditBlock ? "editable-preview" : ""
+      }`}
+      onClick={
+        onEditBlock &&
+        ((e) => {
+          const target = e.target as HTMLElement;
+          // 正在選取文字（例如要複製）時不要切換成編輯
+          if (target.closest(INTERACTIVE) || window.getSelection()?.toString()) return;
+          const block = target.closest<HTMLElement>("[data-source-start]");
+          if (!block || block.parentElement !== e.currentTarget) return;
+          onEditBlock(Number(block.dataset.sourceStart), Number(block.dataset.sourceEnd));
+        })
+      }
+    >
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkBreaks, [remarkWikiLinks, { links }], remarkYouTube]}
+        rehypePlugins={onEditBlock ? [[rehypeSourceRange, { offset: sourceOffset }]] : []}
         components={
-          shareToken ? sharedComponents(shareToken) : onToggleTask ? withTaskToggle(onToggleTask) : components
+          shareToken
+            ? sharedComponents(shareToken)
+            : onToggleTask
+              ? withTaskToggle(onToggleTask, lineOffset)
+              : components
         }
       >
         {children}
