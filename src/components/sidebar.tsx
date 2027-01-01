@@ -39,12 +39,15 @@ export default function Sidebar({
 
       <div className="space-y-0.5">
         <NavLink href="/notes">📚 所有筆記</NavLink>
-        <NavLink href="/notes?type=note">📝 筆記</NavLink>
-        <NavLink href="/quick">⚡ 速記</NavLink>
-        <NavLink href="/journal">📔 日誌</NavLink>
-        <NavLink href="/news">📰 新聞</NavLink>
-        <NavLink href="/notes?pinned=1">📌 釘選</NavLink>
-        <NavLink href="/todos">☑️ 待辦</NavLink>
+        {/* 其餘分類排成兩欄，側邊欄比較短 */}
+        <div className="grid grid-cols-2 gap-0.5">
+          <NavLink href="/notes?type=note">📝 筆記</NavLink>
+          <NavLink href="/quick">⚡ 速記</NavLink>
+          <NavLink href="/journal">📔 日誌</NavLink>
+          <NavLink href="/news">📰 新聞</NavLink>
+          <NavLink href="/notes?pinned=1">📌 釘選</NavLink>
+          <NavLink href="/todos">☑️ 待辦</NavLink>
+        </div>
       </div>
 
       <div>
