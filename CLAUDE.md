@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 @AGENTS.md
 
-個人版 Evernote 風格的筆記 App（筆記、速記、日誌月曆、RSS 新聞與網頁剪藏、附件、`[[筆記連結]]`、全文檢索、標籤與筆記本管理、待辦總覽、垃圾桶、版本紀錄、唯讀分享連結、筆記範本、PWA、Markdown 匯出）。使用 Next.js 16 App Router + Supabase（Auth、Postgres、Storage），部署在 Vercel。介面文字與程式註解都是繁體中文，新增的介面文字和註解請維持同樣語言。
+個人版 Evernote 風格的筆記 App（筆記、速記、日誌月曆、RSS 新聞與網頁剪藏、附件、`[[筆記連結]]` 與關聯圖、全文檢索、標籤與筆記本管理、待辦總覽、垃圾桶、版本紀錄、唯讀分享連結、筆記範本、PWA、Markdown 匯出）。使用 Next.js 16 App Router + Supabase（Auth、Postgres、Storage），部署在 Vercel。介面文字與程式註解都是繁體中文，新增的介面文字和註解請維持同樣語言。
 
 ## 常用指令
 
@@ -69,6 +69,8 @@ npx next typegen       # 新增或改名路由後，重新產生路由型別（P
 **匯出**（`lib/export.ts`、`/export/download`）：用 fflate 串流產生 zip。筆記每頁讀 1000 筆，因為 PostgREST 單次請求有筆數上限；其他要讀「全部資料」的查詢也要同樣分頁。
 
 **匯入**（`/import`）：瀏覽器讀檔並用 `lib/import.ts` 的 `parseMarkdownFile` 解析（front matter、`# 標題`、檔名；`decodeText` 先試 UTF-8 再退回 Big5），再分批（每批 ≤ 3 MB、≤ 50 則）送給 `app/actions/import.ts`。伺服器用 `normalizeImportNote` 重新驗證，`lib/import-server.ts` 的 `importNotes` 處理筆記本（依名稱找或建立）與日誌同日衝突（改存成一般筆記），並在整批失敗時逐則重試。`next.config.ts` 把 Server Action 的 `bodySizeLimit` 設成 4 MB（Vercel 單次請求上限約 4.5 MB）。日期要用 `isRealDate` 檢查：JS 的 `Date.parse` 會把 2024-02-30 當成 3/1，資料庫則會拒絕。 zip 在瀏覽器用 fflate 解開（`import-manager.tsx` 的 `expandZip`，沒標 UTF-8 的中文檔名用 `fixZipName` 還原）；筆記裡指向 zip 或所選資料夾中檔案的連結由 `lib/import-assets.ts` 找出（相對路徑、`../attachments/…`、Obsidian `![[…]]`，略過程式碼），每則筆記先在瀏覽器產生 id，附件直接上傳到 `<user_id>/<該 id>/`，換好 `/files/…` 連結後才建立筆記（`importNotes` 用這個 id，插入時 `defaultToNull: false`）；筆記建立失敗就刪掉它的附件。
+
+**筆記關聯圖**（`/graph`、`lib/graph.ts`、`components/note-graph.tsx`）：伺服器分頁讀出所有筆記，用 `extractWikiTitles` 算出 `[[…]]` 連結（略過程式碼、自己連自己與找不到的標題，同名連到最近修改的，跟 `resolve_note_titles` 一致），只把 id／標題／類型／連結數送到瀏覽器。畫面用 `d3-force` 模擬、自己畫在 canvas 上（每個 tick 直接重畫，不經過 React state），支援拖曳、滾輪／雙指縮放、類型篩選、搜尋，選取後可只看 1／2 層鄰近筆記；`/graph?focus=<id>` 從筆記頁的反向連結區塊進來。顏色從 CSS 變數讀取，`data-theme` 改變時重畫。
 
 **語音速記**（`components/use-speech.ts`、`quick-form.tsx`）：用瀏覽器的 Web Speech API（`SpeechRecognition`／`webkitSpeechRecognition`，`zh-TW`、continuous、interim），確定的文字直接插進 textarea 的游標位置（textarea 不受 React 控制）。`supported` 用 `useSyncExternalStore` 在伺服器端固定為 false，避免 hydration 不一致；不支援（例如 Firefox）時改顯示提示。`/quick?voice=1`（manifest 捷徑「語音速記」）會自動開始。
 

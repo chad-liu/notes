@@ -524,7 +524,7 @@ export default function NoteEditor({
         )}
       </div>
 
-      <BacklinksPanel title={title} backlinks={backlinks} />
+      <BacklinksPanel noteId={note.id} title={title} backlinks={backlinks} />
     </div>
   );
 }
