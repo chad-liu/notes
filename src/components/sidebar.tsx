@@ -115,6 +115,7 @@ export default function Sidebar({
       )}
 
       <div className="mt-auto space-y-2 border-t border-stone-200 pt-3">
+        <NavLink href="/graph">🕸️ 筆記關聯圖</NavLink>
         <NavLink href="/notebooks">📓 筆記本管理</NavLink>
         <NavLink href="/tags">🏷️ 標籤管理</NavLink>
         <NavLink href="/templates">📋 筆記範本</NavLink>
