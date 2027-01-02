@@ -70,6 +70,8 @@ npx next typegen       # 新增或改名路由後，重新產生路由型別（P
 
 **匯入**（`/import`）：瀏覽器讀檔並用 `lib/import.ts` 的 `parseMarkdownFile` 解析（front matter、`# 標題`、檔名；`decodeText` 先試 UTF-8 再退回 Big5），再分批（每批 ≤ 3 MB、≤ 50 則）送給 `app/actions/import.ts`。伺服器用 `normalizeImportNote` 重新驗證，`lib/import-server.ts` 的 `importNotes` 處理筆記本（依名稱找或建立）與日誌同日衝突（改存成一般筆記），並在整批失敗時逐則重試。`next.config.ts` 把 Server Action 的 `bodySizeLimit` 設成 4 MB（Vercel 單次請求上限約 4.5 MB）。日期要用 `isRealDate` 檢查：JS 的 `Date.parse` 會把 2024-02-30 當成 3/1，資料庫則會拒絕。
 
+**語音速記**（`components/use-speech.ts`、`quick-form.tsx`）：用瀏覽器的 Web Speech API（`SpeechRecognition`／`webkitSpeechRecognition`，`zh-TW`、continuous、interim），確定的文字直接插進 textarea 的游標位置（textarea 不受 React 控制）。`supported` 用 `useSyncExternalStore` 在伺服器端固定為 false，避免 hydration 不一致；不支援（例如 Firefox）時改顯示提示。`/quick?voice=1`（manifest 捷徑「語音速記」）會自動開始。
+
 **主題。** 深色模式是在 `globals.css` 的 `html[data-theme="dark"]` 底下覆寫 CSS 變數（`stone` 色階反轉），而不是用 `dark:` class。請用語意化的 `bg-surface`（卡片）和 `text-accent`（綠色文字連結），不要用 `bg-white`／`text-brand-700`，否則深色模式會壞掉。`app/layout.tsx` 裡的 inline script 會在畫面繪製前設定 `data-theme`。
 
 **PWA。** `public/sw.js` 絕不快取頁面或 `/files`，只快取帶 hash 的 `/_next/static` 資源、圖示與 `/offline` 離線頁。修改快取行為時要調高它的 `VERSION`。manifest（`app/manifest.ts`）宣告了分享目標，由 `(app)/share` 處理。
