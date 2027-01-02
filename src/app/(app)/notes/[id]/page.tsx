@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { loadNoteLinks } from "@/lib/note-links";
+import { loadReminder } from "@/lib/reminders-server";
 import { requireUser } from "@/lib/supabase/server";
 import { loadShare } from "@/lib/shares";
 import { loadTagCounts } from "@/lib/tags";
@@ -39,12 +40,13 @@ export default async function NotePage({ params, searchParams }: PageProps<"/not
     if (trashed) redirect(`/trash/${id}`);
     notFound();
   }
-  const [{ links, backlinks }, tagCounts, share, templates] = await Promise.all([
+  const [{ links, backlinks }, tagCounts, share, templates, reminder] = await Promise.all([
     loadNoteLinks(supabase, note),
     loadTagCounts(supabase),
     loadShare(supabase, note.id),
     // 範本只在內容還是空的時候用得到
     note.content.trim() ? Promise.resolve([]) : loadTemplates(supabase),
+    loadReminder(supabase, note.id),
   ]);
 
   return (
@@ -69,6 +71,8 @@ export default async function NotePage({ params, searchParams }: PageProps<"/not
         allTags={tagCounts.map((t) => t.tag)}
         share={share && { token: share.token, expires_at: share.expires_at, created_at: share.created_at }}
         templates={templates}
+        reminder={reminder.reminder}
+        serverNow={reminder.now}
       />
     </>
   );

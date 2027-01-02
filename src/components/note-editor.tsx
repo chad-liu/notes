@@ -11,10 +11,12 @@ import { formatDateTime, parseTags } from "@/lib/format";
 import { fillTemplate, type Template } from "@/lib/templates";
 import { setTaskChecked } from "@/lib/todos";
 import type { Backlink } from "@/lib/note-links";
+import type { Reminder } from "@/lib/reminders";
 import { NOTE_TYPES, type Note, type Notebook, type NoteType } from "@/lib/types";
 import BacklinksPanel from "./backlinks-panel";
 import EditablePreview from "./editable-preview";
 import Markdown from "./markdown";
+import ReminderButton from "./reminder-button";
 import ShareDialog, { type ShareInfo } from "./share-dialog";
 import TagInput from "./tag-input";
 import WikiSuggestions from "./wiki-suggestions";
@@ -39,6 +41,8 @@ export default function NoteEditor({
   allTags,
   share: initialShare = null,
   templates = [],
+  reminder = null,
+  serverNow = 0,
 }: {
   note: Note;
   notebooks: Notebook[];
@@ -52,6 +56,10 @@ export default function NoteEditor({
   share?: ShareInfo;
   /** 內容是空的時候可以套用的範本 */
   templates?: Template[];
+  /** 這則筆記的提醒 */
+  reminder?: Reminder | null;
+  /** 伺服器的目前時間（判斷提醒是否到期，hydration 時用） */
+  serverNow?: number;
 }) {
   const [title, setTitle] = useState(note.title);
   const [content, setContent] = useState(note.content);
@@ -256,6 +264,7 @@ export default function NoteEditor({
               e.target.value = "";
             }}
           />
+          <ReminderButton noteId={note.id} initial={reminder} serverNow={serverNow} />
           <button
             onClick={async () => {
               // 分享的是資料庫裡的內容，先把還沒送出的修改存好
