@@ -1,13 +1,20 @@
 "use client";
 
 import { startTransition, useState, useTransition } from "react";
-import { createMcpToken, revokeMcpToken } from "@/app/actions/mcp";
+import { createMcpToken, revokeMcpToken, setMcpTokenWrite } from "@/app/actions/mcp";
 import { formatDateTime } from "@/lib/format";
 
-export type TokenRow = { id: string; name: string; created_at: string; last_used_at: string | null };
+export type TokenRow = {
+  id: string;
+  name: string;
+  created_at: string;
+  last_used_at: string | null;
+  can_write: boolean;
+};
 
 export default function ConnectorManager({ tokens }: { tokens: TokenRow[] }) {
   const [name, setName] = useState("Claude");
+  const [canWrite, setCanWrite] = useState(false);
   const [created, setCreated] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -16,7 +23,7 @@ export default function ConnectorManager({ tokens }: { tokens: TokenRow[] }) {
   const create = () =>
     start(async () => {
       setError(null);
-      const res = await createMcpToken(name);
+      const res = await createMcpToken(name, canWrite);
       // await 之後的更新要再包一次 transition，才會跟伺服器送來的新列表一起顯示
       startTransition(() => {
         if (!res.ok) return setError(res.error);
@@ -33,6 +40,16 @@ export default function ConnectorManager({ tokens }: { tokens: TokenRow[] }) {
     } catch {
       (document.getElementById("connector-url") as HTMLInputElement | null)?.select();
     }
+  };
+
+  const toggleWrite = (t: TokenRow) => {
+    const next = !t.can_write;
+    if (next && !confirm(`讓「${t.name}」可以寫入？Claude 將能新增筆記、在筆記或日誌後面補充內容（不能刪除）。`))
+      return;
+    start(async () => {
+      const res = await setMcpTokenWrite(t.id, next);
+      startTransition(() => (res.ok ? setError(null) : setError(res.error ?? "切換失敗")));
+    });
   };
 
   const revoke = (t: TokenRow) => {
@@ -89,6 +106,15 @@ export default function ConnectorManager({ tokens }: { tokens: TokenRow[] }) {
             >
               {busy ? "建立中…" : "建立網址"}
             </button>
+            <label className="flex basis-full items-center gap-2 text-stone-600">
+              <input
+                type="checkbox"
+                checked={canWrite}
+                onChange={(e) => setCanWrite(e.target.checked)}
+                className="accent-brand-600"
+              />
+              允許寫入（讓 Claude 新增筆記、在筆記或日誌後面補充內容；不能刪除）
+            </label>
           </div>
         )}
         {error && (
@@ -106,7 +132,9 @@ export default function ConnectorManager({ tokens }: { tokens: TokenRow[] }) {
           <li>在對話裡啟用這個連接器，然後直接問，例如：「請整理有關滾石唱片的筆記的大綱」。</li>
         </ol>
         <p className="mt-2 text-xs text-stone-500">
-          Claude 可以用的功能：搜尋筆記、讀取筆記全文、依類型／標籤／筆記本列出筆記、查看筆記概覽。
+          Claude 可以用的功能：搜尋筆記、讀取筆記全文、依類型／標籤／筆記本列出筆記、查看筆記概覽；
+          允許寫入時還能新增筆記、在筆記後面補充內容、寫進日誌。切換「允許寫入」不用在 Claude
+          重新設定，但要開新對話才會看到新的功能。
         </p>
       </section>
 
@@ -117,12 +145,28 @@ export default function ConnectorManager({ tokens }: { tokens: TokenRow[] }) {
             {tokens.map((t) => (
               <li key={t.id} aria-label={t.name} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
                 <div className="min-w-0 flex-1 basis-48">
-                  <div className="truncate font-medium">{t.name}</div>
+                  <div className="flex items-center gap-2">
+                    <span className="truncate font-medium">{t.name}</span>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${
+                        t.can_write ? "bg-amber-50 text-amber-800" : "bg-stone-100 text-stone-500"
+                      }`}
+                    >
+                      {t.can_write ? "可寫入" : "唯讀"}
+                    </span>
+                  </div>
                   <div className="text-xs text-stone-500">
                     建立於 {formatDateTime(t.created_at)} ·{" "}
                     {t.last_used_at ? `最後使用 ${formatDateTime(t.last_used_at)}` : "還沒使用過"}
                   </div>
                 </div>
+                <button
+                  onClick={() => toggleWrite(t)}
+                  disabled={busy}
+                  className="rounded-md px-2 py-1 text-xs text-stone-600 hover:bg-stone-100 disabled:opacity-50"
+                >
+                  {t.can_write ? "改成唯讀" : "允許寫入"}
+                </button>
                 <button
                   onClick={() => revoke(t)}
                   disabled={busy}

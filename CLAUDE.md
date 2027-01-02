@@ -52,7 +52,7 @@ npx next typegen       # 新增或改名路由後，重新產生路由型別（P
 
 **範本**（0010）：內建範本寫在 `lib/templates.ts`（id 是 `builtin:<key>`，不在資料庫），自訂範本在 `note_templates`（一般 RLS）。`fillTemplate` 把 `{{日期}}`／`{{時間}}`／`{{星期}}`（或英文 key）換成台北時間的值，編輯器套用（內容空白時顯示「從範本開始」）和 `createNoteFromTemplate` 共用。
 
-**Claude 連接器**（0011）：`/api/mcp/<金鑰>` 是 MCP 伺服器（Streamable HTTP 無狀態模式，`lib/mcp.ts` 自己處理 JSON-RPC，只回 JSON、不開 SSE），提供唯讀工具 `search_notes`／`get_notes`／`list_notes`／`get_overview`。請求沒有登入 session：`proxy.ts` 放行 `/api/mcp/`，route 用 anon key 呼叫 `mcp_*` 函式，每個函式都先用金鑰雜湊（`mcp_tokens.token_hash`，`lib/mcp-token.ts`）找出使用者，找不到就不回傳。`mcp_search_notes` 在交易內暫時把 `request.jwt.claims` 設成金鑰主人再呼叫 `search_notes`，查完換回來。新增工具時維持唯讀，並記得排除 `deleted_at` 不是 null 的筆記。金鑰在 `/connector` 建立（完整金鑰只顯示一次）與撤銷。
+**Claude 連接器**（0011）：`/api/mcp/<金鑰>` 是 MCP 伺服器（Streamable HTTP 無狀態模式，`lib/mcp.ts` 自己處理 JSON-RPC，只回 JSON、不開 SSE），提供讀取工具 `search_notes`／`get_notes`／`list_notes`／`get_overview`；金鑰開了「允許寫入」（`mcp_tokens.can_write`，0012）時再加上 `create_note`／`append_to_note`／`append_to_journal`（`tools/list` 依權限決定列出哪些）。寫入只能新增或接在最後面，不能刪除或覆蓋，每個寫入函式都用 `mcp_token_writer` 再檢查一次權限，並明確寫入 `user_id`（security definer 裡 `auth.uid()` 是 null，欄位預設值沒用）。請求沒有登入 session：`proxy.ts` 放行 `/api/mcp/`，route 用 anon key 呼叫 `mcp_*` 函式，每個函式都先用金鑰雜湊（`mcp_tokens.token_hash`，`lib/mcp-token.ts`）找出使用者，找不到就不回傳。`mcp_search_notes` 在交易內暫時把 `request.jwt.claims` 設成金鑰主人再呼叫 `search_notes`，查完換回來。新增工具時不要加入刪除或覆蓋內容的能力，並記得排除 `deleted_at` 不是 null 的筆記。金鑰在 `/connector` 建立（完整金鑰只顯示一次）與撤銷。
 
 **標籤**存在 `notes.tags`（text[]）。統計用 `tag_counts()`（`lib/tags.ts` 的 `loadTagCounts`，側邊欄、`/tags`、編輯器的標籤建議共用），改名／合併／刪除用 `replace_tag`（`app/actions/tags.ts`）。標籤名稱的規則以 `parseTags` 為準（不能有空白或逗號）。
 
