@@ -14,6 +14,7 @@
 | 🔗 **分享筆記** | 產生唯讀連結（可設 1／7／30 天或不限期），對方不用登入就能看（含圖片與附件）、看不到其他筆記；可換新連結或停止分享，「分享中」頁集中管理 |
 | 📋 **筆記範本** | 內建會議紀錄、讀書筆記、專案計畫、每週回顧、待辦清單；新增空白筆記時一鍵套用，`{{日期}}`、`{{時間}}`、`{{星期}}` 自動換成當下的值；可把筆記存成範本、在範本頁新增／編輯自訂範本 |
 | 🤖 **Claude 連接器** | 建立個人專屬的 MCP 連接器網址，加到 Claude 的自訂連接器後，就能在對話中請 Claude 搜尋、讀取、整理筆記；打開「允許寫入」後還能新增筆記、在筆記或日誌後面補充內容（不能刪除；可隨時切換或撤銷） |
+| ⏰ **提醒** | 在筆記上方按「⏰ 提醒」設定時間（1 小時後、今晚、明天早上、下週一或自訂）；時間到了 App 會跳出提醒，可以完成或延後，分頁在背景時也會送系統通知；「⏰ 提醒」頁依已到期、今天、之後整理，側邊欄顯示到期數量。目前只有 App 開著時才會提醒 |
 | 🕸️ **筆記關聯圖** | 把用 `[[筆記標題]]` 互相連結的筆記畫成一張網：連結越多的點越大、顏色代表類型；可拖曳、縮放、搜尋、依類型篩選，點一下標出相連的筆記，點兩下打開；筆記下方的「在關聯圖查看」只顯示它附近兩層 |
 | ⬆️ **匯入筆記** | 一次選多個 Markdown 檔、zip 檔（例如「匯出備份」下載的檔案）或整個資料夾匯入，預覽後勾選；筆記裡連到的圖片和附件會一起上傳（也支援 Obsidian 的 `![[圖片]]`）；讀得懂本 App 匯出的 front matter（標題、類型、標籤、筆記本、日期），也支援 Big5 編碼的舊檔 |
 | ⬇️ **匯出備份** | 一鍵把所有筆記下載成 Markdown 檔的 zip（依筆記本分資料夾、含附件與 `backup.json`），可直接用 Obsidian 開啟 |
@@ -46,6 +47,7 @@
    - [`0010_note_templates.sql`](supabase/migrations/0010_note_templates.sql)：自訂筆記範本（`note_templates` 表）。
    - [`0011_mcp_connector.sql`](supabase/migrations/0011_mcp_connector.sql)：Claude 連接器（`mcp_tokens` 表與唯讀的 `mcp_*` 函式）。
    - [`0012_mcp_write.sql`](supabase/migrations/0012_mcp_write.sql)：連接器可寫入（每個網址的「允許寫入」開關、新增筆記、補充內容、寫進日誌）。
+   - [`0013_reminders.sql`](supabase/migrations/0013_reminders.sql)：提醒（`note_reminders` 表，每則筆記一個提醒）。
 3. **Authentication → URL Configuration**：
    - **Site URL** 填你的 Vercel 網址，例如 `https://notes-xxx.vercel.app`
    - **Redirect URLs** 加上 `https://notes-xxx.vercel.app/auth/confirm` 與 `http://localhost:3000/auth/confirm`

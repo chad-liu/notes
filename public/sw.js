@@ -6,7 +6,7 @@
 // - /_next/static 的檔名含 hash、內容不會變，可以放心長期快取，讓 App 開得更快。
 // - Supabase、附件（/files）、Server Action 等請求完全不經手。
 
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC_CACHE = `static-${VERSION}`;
 const OFFLINE_URL = "/offline";
 
@@ -56,4 +56,20 @@ self.addEventListener("fetch", (event) => {
       ),
     );
   }
+});
+
+// 提醒的系統通知：點下去打開那則筆記（已經開著 App 就切過去）
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || "/reminders", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (clients) => {
+      const client = clients.find((c) => new URL(c.url).origin === self.location.origin);
+      if (client) {
+        await client.focus();
+        return client.navigate(url).catch(() => self.clients.openWindow(url));
+      }
+      return self.clients.openWindow(url);
+    }),
+  );
 });

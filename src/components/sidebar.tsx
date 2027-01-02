@@ -2,8 +2,10 @@ import Link from "next/link";
 import { signOut } from "@/app/actions/auth";
 import { createNote } from "@/app/actions/notes";
 import { createNotebook } from "@/app/actions/notebooks";
+import type { ActiveReminder } from "@/lib/reminders";
 import type { Notebook } from "@/lib/types";
 import NavLink from "./nav-link";
+import { ReminderBadge } from "./reminder-center";
 import SearchBox from "./search-box";
 import InstallButton from "./install-button";
 import ThemeToggle from "./theme-toggle";
@@ -13,12 +15,17 @@ export default function Sidebar({
   notebookCounts = {},
   tags,
   email,
+  reminders = [],
+  serverNow = 0,
 }: {
   notebooks: Notebook[];
   /** 每本的筆記數（"none" 是未分類） */
   notebookCounts?: Record<string, number>;
   tags: string[];
   email?: string;
+  /** 還沒完成的提醒（顯示到期數字） */
+  reminders?: ActiveReminder[];
+  serverNow?: number;
 }) {
   // 讀不到統計（例如還沒執行 migration）時就不顯示數字，免得全部顯示 0
   const hasCounts = Object.keys(notebookCounts).length > 0;
@@ -47,6 +54,11 @@ export default function Sidebar({
           <NavLink href="/news">📰 新聞</NavLink>
           <NavLink href="/notes?pinned=1">📌 釘選</NavLink>
           <NavLink href="/todos">☑️ 待辦</NavLink>
+          <NavLink href="/reminders">
+            ⏰ 提醒
+            <ReminderBadge reminders={reminders} serverNow={serverNow} />
+          </NavLink>
+          <NavLink href="/graph">🕸️ 關聯圖</NavLink>
         </div>
       </div>
 
@@ -115,7 +127,6 @@ export default function Sidebar({
       )}
 
       <div className="mt-auto space-y-2 border-t border-stone-200 pt-3">
-        <NavLink href="/graph">🕸️ 筆記關聯圖</NavLink>
         <NavLink href="/notebooks">📓 筆記本管理</NavLink>
         <NavLink href="/tags">🏷️ 標籤管理</NavLink>
         <NavLink href="/templates">📋 筆記範本</NavLink>
