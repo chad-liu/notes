@@ -2,7 +2,8 @@
 // 走 Streamable HTTP 的無狀態模式：每個 POST 是一則（或一批）JSON-RPC 訊息，直接回 JSON。
 // 資料庫存取由呼叫端傳入的 rpc 負責（正式環境是 Supabase，測試時可以換成假的）。
 
-import { formatDateTime } from "./format";
+import { formatDateTime, parseTags, todayISO } from "./format";
+import { isRealDate } from "./import";
 import { parseQuery } from "./search";
 import { NOTE_TYPES, type NoteType } from "./types";
 
@@ -15,6 +16,8 @@ export type McpContext = {
   rpc: Rpc;
   /** 連接器金鑰的 SHA-256 */
   tokenHash: string;
+  /** 這個連接器能不能寫入（新增筆記、補充內容） */
+  canWrite: boolean;
   /** App 網址（給筆記連結用） */
   origin: string;
 };
@@ -41,12 +44,18 @@ const typeLabel = (t: string) => NOTE_TYPES.find((x) => x.type === t)?.label ?? 
 const date = (iso: string | null | undefined) => (iso ? formatDateTime(iso).slice(0, 10) : "");
 const tagText = (tags: string[] | null | undefined) => (tags?.length ? tags.map((t) => `#${t}`).join(" ") : "");
 
-const INSTRUCTIONS = `這是使用者個人筆記 App「我的筆記」的唯讀連接器（繁體中文）。
-筆記類型：筆記(note)、速記(quick)、日誌(journal)、新聞剪藏(news)。
+const instructions = (
+  canWrite: boolean,
+) => `這是使用者個人筆記 App「我的筆記」的連接器（繁體中文）${canWrite ? "，可以讀取，也可以新增筆記、在筆記後面補充內容（不能刪除或覆蓋）" : "，唯讀"}。
+筆記類型：筆記(note)、速記(quick)、日誌(journal)、新聞剪藏(news)。內容是 Markdown，[[標題]] 是連到其他筆記的連結。
 建議流程：先用 search_notes 找相關筆記（或用 list_notes、get_overview 瀏覽），再用 get_notes 讀全文後整理。
-回答時可以附上筆記的連結，讓使用者點回 App。`;
+回答時可以附上筆記的連結，讓使用者點回 App。${
+  canWrite
+    ? "\n寫入時：只有使用者要求時才新增或修改筆記；補充內容前先用 get_notes 確認是哪一則；完成後附上筆記連結。"
+    : ""
+}`;
 
-const TOOLS = [
+const READ_TOOLS = [
   {
     name: "search_notes",
     title: "搜尋筆記",
@@ -102,6 +111,71 @@ const TOOLS = [
   },
 ].map((t) => ({ ...t, annotations: { title: t.title, readOnlyHint: true, openWorldHint: false } }));
 
+const WRITE_TOOLS = [
+  {
+    name: "create_note",
+    title: "新增筆記",
+    description:
+      "新增一則筆記（或速記），內容用 Markdown。可以加標籤、放進筆記本（名稱不存在會自動建立）。回傳新筆記的 id 與連結。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "標題" },
+        content: { type: "string", description: "內容（Markdown）" },
+        tags: {
+          type: "array",
+          items: { type: "string" },
+          maxItems: 20,
+          description: "標籤（不含 #，不能有空白或逗號）",
+        },
+        notebook: { type: "string", description: "筆記本名稱（可省略）" },
+        type: { type: "string", enum: ["note", "quick"], description: "note 筆記（預設）、quick 速記" },
+      },
+      required: ["title", "content"],
+    },
+  },
+  {
+    name: "append_to_note",
+    title: "在筆記後面補充內容",
+    description:
+      "在一則現有筆記的最後面加上內容（空一行接在後面），原本的內容不會被改動。修改前的版本會保留在 App 的版本紀錄。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "筆記 id（用 search_notes 或 list_notes 取得）" },
+        content: { type: "string", description: "要加上的內容（Markdown）" },
+      },
+      required: ["id", "content"],
+    },
+  },
+  {
+    name: "append_to_journal",
+    title: "寫進日誌",
+    description: "把內容加到某一天的日誌最後面；那天還沒有日誌就建立一篇。日期預設是今天（台北時間）。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        content: { type: "string", description: "要加上的內容（Markdown）" },
+        date: { type: "string", description: "日期，格式 YYYY-MM-DD（省略就是今天）" },
+      },
+      required: ["content"],
+    },
+  },
+].map((t) => ({
+  ...t,
+  annotations: {
+    title: t.title,
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: false,
+  },
+}));
+
+const toolsFor = (canWrite: boolean) => (canWrite ? [...READ_TOOLS, ...WRITE_TOOLS] : READ_TOOLS);
+const NO_WRITE =
+  "這個連接器是唯讀的。要讓 Claude 寫入，請到 App 的「🤖 Claude 連接器」頁，打開這個連接器的「允許寫入」。";
+
 class ToolError extends Error {}
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -118,7 +192,7 @@ async function call<T>(ctx: McpContext, fn: string, args: Record<string, unknown
   const { data, error } = await ctx.rpc(fn, { p_token_hash: ctx.tokenHash, ...args });
   if (error) {
     console.error(`${fn} 失敗：`, error);
-    throw new ToolError("讀取筆記時發生錯誤，請稍後再試。");
+    throw new ToolError("存取筆記時發生錯誤，請稍後再試。");
   }
   return data as T;
 }
@@ -243,6 +317,51 @@ async function runTool(ctx: McpContext, name: string, args: Record<string, unkno
     return `筆記數：${types}\n筆記本：${notebooks}\n常用標籤：${tags}`;
   }
 
+  // ---- 寫入（toolsFor 已經確認這個連接器可以寫入） ----
+  const text = (v: unknown, label: string) => {
+    const t = typeof v === "string" ? v.replace(/\s+$/, "") : "";
+    if (!t.trim()) throw new ToolError(`請提供${label}。`);
+    return t;
+  };
+
+  if (name === "create_note") {
+    const title = str(args.title);
+    const content = typeof args.content === "string" ? args.content : "";
+    if (!title && !content.trim()) throw new ToolError("請提供標題或內容。");
+    const tags = Array.isArray(args.tags) ? parseTags(args.tags.filter((t) => typeof t === "string").join(",")) : [];
+    const rows = await call<{ id: string; title: string }[]>(ctx, "mcp_create_note", {
+      p_title: title || "(未命名)",
+      p_content: content,
+      p_tags: tags.slice(0, 20),
+      p_notebook: str(args.notebook) || null,
+      p_type: args.type === "quick" ? "quick" : "note",
+    });
+    if (!rows?.length) throw new ToolError(NO_WRITE);
+    return `已新增筆記「${rows[0].title}」\nid: ${rows[0].id}\n連結：${link(rows[0].id)}`;
+  }
+
+  if (name === "append_to_note") {
+    const id = str(args.id);
+    if (!UUID.test(id)) throw new ToolError("請提供正確的筆記 id（可以先用 search_notes 取得）。");
+    const rows = await call<{ id: string; title: string }[]>(ctx, "mcp_append_note", {
+      p_id: id,
+      p_text: text(args.content, "要加上的內容"),
+    });
+    if (!rows?.length) throw new ToolError("找不到這則筆記（可能已刪除或在垃圾桶裡），或這個連接器沒有寫入權限。");
+    return `已在「${rows[0].title}」後面補充內容\n連結：${link(rows[0].id)}`;
+  }
+
+  if (name === "append_to_journal") {
+    const date = str(args.date) || todayISO();
+    if (!isRealDate(date)) throw new ToolError("日期格式要是 YYYY-MM-DD，而且必須是存在的日期。");
+    const rows = await call<{ id: string; title: string; created: boolean }[]>(ctx, "mcp_append_journal", {
+      p_date: date,
+      p_text: text(args.content, "要寫進日誌的內容"),
+    });
+    if (!rows?.length) throw new ToolError(NO_WRITE);
+    return `${rows[0].created ? "已建立" : "已寫進"}「${rows[0].title}」\n連結：${link(rows[0].id)}`;
+  }
+
   throw new ToolError(`沒有這個工具：${name}`);
 }
 
@@ -263,17 +382,23 @@ async function handleOne(ctx: McpContext, msg: JsonRpcMessage): Promise<JsonRpcR
         protocolVersion: SUPPORTED_VERSIONS.includes(requested) ? requested : SUPPORTED_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "notes", title: "我的筆記", version: "1.0.0" },
-        instructions: INSTRUCTIONS,
+        instructions: instructions(ctx.canWrite),
       });
     }
     case "ping":
       return reply({});
     case "tools/list":
-      return reply({ tools: TOOLS });
+      return reply({ tools: toolsFor(ctx.canWrite) });
     case "tools/call": {
       const name = str(msg.params?.name);
       const args = (msg.params?.arguments ?? {}) as Record<string, unknown>;
-      if (!TOOLS.some((t) => t.name === name)) return fail(-32602, `沒有這個工具：${name}`);
+      if (!toolsFor(ctx.canWrite).some((t) => t.name === name)) {
+        // 唯讀連接器被叫用寫入工具：回一般的工具錯誤，讓 Claude 能把原因告訴使用者
+        if (WRITE_TOOLS.some((t) => t.name === name)) {
+          return reply({ content: [{ type: "text", text: NO_WRITE }], isError: true });
+        }
+        return fail(-32602, `沒有這個工具：${name}`);
+      }
       try {
         return reply({ content: [{ type: "text", text: await runTool(ctx, name, args) }] });
       } catch (e) {

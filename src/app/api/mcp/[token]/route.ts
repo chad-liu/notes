@@ -6,7 +6,8 @@ import { supabaseKey, supabaseUrl } from "@/lib/supabase/env";
 
 /**
  * 筆記連接器（MCP）端點：/api/mcp/<金鑰>。
- * 沒有登入 session，靠網址裡的金鑰辨識使用者；資料庫函式（0011 的 mcp_*）會再驗一次金鑰，而且只能讀。
+ * 沒有登入 session，靠網址裡的金鑰辨識使用者；資料庫函式（0011、0012 的 mcp_*）會再驗一次金鑰，
+ * 寫入函式還會檢查這把金鑰有沒有開「允許寫入」。
  */
 export async function POST(request: NextRequest, ctx: RouteContext<"/api/mcp/[token]">) {
   const { token } = await ctx.params;
@@ -17,12 +18,13 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/mcp/[to
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
   const tokenHash = hashMcpToken(token);
-  const { data: valid, error } = await supabase.rpc("mcp_check", { p_token_hash: tokenHash });
+  // 'write'、'read'，無效是 null
+  const { data: access, error } = await supabase.rpc("mcp_token_access", { p_token_hash: tokenHash });
   if (error) {
-    console.error("mcp_check 失敗：", error);
+    console.error("mcp_token_access 失敗：", error);
     return NextResponse.json({ error: "暫時無法使用，請稍後再試" }, { status: 503 });
   }
-  if (!valid) return notFound();
+  if (access !== "read" && access !== "write") return notFound();
 
   const result = await handleMcpBody(
     {
@@ -31,6 +33,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/mcp/[to
         return { data, error };
       },
       tokenHash,
+      canWrite: access === "write",
       origin: request.nextUrl.origin,
     },
     await request.text(),
