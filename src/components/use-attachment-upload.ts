@@ -18,10 +18,22 @@ type Options = {
   getContent: () => string;
   setContent: (next: string) => void;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
+  /** 自訂插入方式（預設：插在 textareaRef 的游標位置，前後空一行） */
+  insertText?: (text: string) => void;
+  /** 自訂替換（上傳完成後把佔位文字換成連結；to 是空字串時也要拿掉後面的換行） */
+  replaceText?: (from: string, to: string) => void;
 };
 
 /** 上傳圖片 / 附件到 Supabase Storage，並在游標位置插入 Markdown */
-export function useAttachmentUpload({ userId, noteId, getContent, setContent, textareaRef }: Options) {
+export function useAttachmentUpload({
+  userId,
+  noteId,
+  getContent,
+  setContent,
+  textareaRef,
+  insertText,
+  replaceText,
+}: Options) {
   const [uploading, setUploading] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,10 +69,9 @@ export function useAttachmentUpload({ userId, noteId, getContent, setContent, te
             return;
           }
           // 剪貼簿貼上的圖片檔名都叫 image.png，加上時間比較好辨識
-          const name =
-            file.name === "image.png" ? `貼上的圖片 ${new Date().toLocaleString("zh-TW")}.png` : file.name;
+          const name = file.name === "image.png" ? `貼上的圖片 ${new Date().toLocaleString("zh-TW")}.png` : file.name;
           const placeholder = `⏳ 上傳中：${name}（${crypto.randomUUID().slice(0, 6)}）`;
-          insertAtCursor(placeholder);
+          (insertText ?? insertAtCursor)(placeholder);
           setUploading((n) => n + 1);
 
           const path = storagePath(userId, noteId, name);
@@ -70,17 +81,20 @@ export function useAttachmentUpload({ userId, noteId, getContent, setContent, te
 
           setUploading((n) => n - 1);
           const replacement = uploadError ? "" : attachmentMarkdown({ name, type: file.type }, path);
-          const current = getContent();
-          setContent(
-            replacement
-              ? current.replace(placeholder, replacement)
-              : current.replace(new RegExp(`${placeholder.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\n{0,2}`), ""),
-          );
+          if (replaceText) replaceText(placeholder, replacement);
+          else {
+            const current = getContent();
+            setContent(
+              replacement
+                ? current.replace(placeholder, replacement)
+                : current.replace(new RegExp(`${placeholder.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\n{0,2}`), ""),
+            );
+          }
           if (uploadError) setError(`「${name}」上傳失敗：${uploadError.message}`);
         }),
       );
     },
-    [userId, noteId, getContent, setContent, insertAtCursor],
+    [userId, noteId, getContent, setContent, insertAtCursor, insertText, replaceText],
   );
 
   return { upload, uploading, error, clearError: () => setError(null) };

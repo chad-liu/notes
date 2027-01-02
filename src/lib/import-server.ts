@@ -42,7 +42,8 @@ export function supabaseImportDb(supabase: SupabaseClient): ImportDb {
       return (data ?? []).map((r) => r.journal_date as string);
     },
     async insertNotes(rows) {
-      const { data, error } = await supabase.from("notes").insert(rows).select("id, title");
+      // defaultToNull: false：有些列沒給 id 時用資料庫預設值，而不是 null
+      const { data, error } = await supabase.from("notes").insert(rows, { defaultToNull: false }).select("id, title");
       if (error) throw new Error(error.message);
       return data ?? [];
     },
@@ -105,6 +106,7 @@ export async function importNotes(db: ImportDb, notes: ImportNote[], options: Im
       continue;
     }
     const row: Record<string, unknown> = {
+      ...(n.id ? { id: n.id } : {}),
       title: n.title,
       content: n.content,
       type,
