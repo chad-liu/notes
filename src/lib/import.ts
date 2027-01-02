@@ -6,6 +6,8 @@ import { NOTE_TYPES, type NoteType } from "./types";
 export type ImportNote = {
   /** 原始檔名（顯示用） */
   file: string;
+  /** 瀏覽器先產生的筆記 id（附件要先上傳到這則筆記的資料夾）；沒有就由資料庫產生 */
+  id?: string | null;
   title: string;
   content: string;
   type: NoteType;
@@ -177,8 +179,10 @@ export function normalizeImportNote(input: unknown): ImportNote | null {
   const title = s(o.title, MAX_TITLE).trim();
   if (!title && !content.trim()) return null;
   const source = s(o.source_url, 2000);
+  const id = s(o.id, 36).toLowerCase();
   return {
     file: s(o.file, 300),
+    id: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id) ? id : null,
     title: title || "(未命名)",
     content,
     type: journal_date || type !== "journal" ? type : "note",

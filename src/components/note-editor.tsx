@@ -17,6 +17,7 @@ import EditablePreview from "./editable-preview";
 import Markdown from "./markdown";
 import ShareDialog, { type ShareInfo } from "./share-dialog";
 import TagInput from "./tag-input";
+import WikiSuggestions from "./wiki-suggestions";
 import { useAttachmentUpload } from "./use-attachment-upload";
 import { useWikiAutocomplete } from "./use-wiki-autocomplete";
 
@@ -497,47 +498,21 @@ export default function NoteEditor({
                 dragging ? "border-brand-500 ring-4 ring-brand-100" : "border-stone-200"
               }`}
             />
-            {wiki.state && (
-              <ul
-                role="listbox"
-                aria-label="連結到筆記"
-                style={{
-                  top: wiki.state.top,
-                  left: Math.min(wiki.state.left, 9999),
-                }}
-                className="absolute z-10 w-72 max-w-[calc(100%-1rem)] overflow-hidden rounded-lg border border-stone-200 bg-surface py-1 text-sm shadow-lg"
-              >
-                {wiki.state.options.length === 0 ? (
-                  <li className="px-3 py-1.5 text-stone-400">輸入筆記標題…</li>
-                ) : (
-                  wiki.state.options.map((o, i) => (
-                    <li
-                      key={o.id || `new-${o.title}`}
-                      role="option"
-                      aria-selected={i === wiki.state!.index}
-                      // mousedown 先阻止 textarea 失焦，才點得到
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        wiki.choose(o);
-                      }}
-                      onMouseEnter={() => wiki.setIndex(i)}
-                      className={`cursor-pointer truncate px-3 py-1.5 ${
-                        i === wiki.state!.index ? "bg-brand-100 text-accent" : ""
-                      }`}
-                    >
-                      {o.isNew ? <>＋ 建立連結「{o.title}」</> : <>📄 {o.title}</>}
-                    </li>
-                  ))
-                )}
-              </ul>
-            )}
+            <WikiSuggestions state={wiki.state} choose={wiki.choose} setIndex={wiki.setIndex} />
           </div>
         )}
         {mode !== "edit" && (
           <div className="min-h-[60vh] overflow-auto rounded-xl border border-stone-200 bg-surface p-6">
             {mode === "preview" ? (
               // 預覽模式：點一下區塊就能直接編輯
-              <EditablePreview content={content} onChange={updateContent} links={links} onToggleTask={toggleTask} />
+              <EditablePreview
+                content={content}
+                onChange={updateContent}
+                links={links}
+                onToggleTask={toggleTask}
+                noteId={note.id}
+                userId={note.user_id}
+              />
             ) : content.trim() ? (
               <Markdown links={links} onToggleTask={toggleTask}>
                 {content}
