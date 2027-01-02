@@ -120,6 +120,7 @@ export default function Sidebar({
         <NavLink href="/templates">📋 筆記範本</NavLink>
         <NavLink href="/shares">🔗 分享中</NavLink>
         <NavLink href="/connector">🤖 Claude 連接器</NavLink>
+        <NavLink href="/import">⬆️ 匯入筆記</NavLink>
         <NavLink href="/export">⬇️ 匯出備份</NavLink>
         <NavLink href="/trash">🗑️ 垃圾桶</NavLink>
         <InstallButton />
