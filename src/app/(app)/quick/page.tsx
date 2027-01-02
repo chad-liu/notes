@@ -8,7 +8,9 @@ import QuickForm from "@/components/quick-form";
 
 export const metadata: Metadata = { title: "速記" };
 
-export default async function QuickPage() {
+export default async function QuickPage({ searchParams }: PageProps<"/quick">) {
+  // ?voice=1：從主畫面捷徑「語音速記」進來，一打開就開始聽
+  const autoVoice = (await searchParams).voice === "1";
   const { supabase } = await requireUser();
   const { data: notes } = await supabase
     .from("notes")
@@ -20,9 +22,9 @@ export default async function QuickPage() {
   return (
     <div className="mx-auto max-w-2xl p-4 md:p-8">
       <h1 className="mb-1 text-2xl font-bold">⚡ 速記</h1>
-      <p className="mb-4 text-sm text-stone-500">想到什麼就記下來，之後再整理成筆記。</p>
+      <p className="mb-4 text-sm text-stone-500">想到什麼就記下來，之後再整理成筆記。也可以按 🎤 用說的。</p>
 
-      <QuickForm />
+      <QuickForm key={autoVoice ? "voice" : "text"} autoVoice={autoVoice} />
 
       <ul className="mt-6 space-y-3">
         {(notes as Note[] | null)?.map((n) => (

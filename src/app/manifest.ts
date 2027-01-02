@@ -20,6 +20,7 @@ export default function manifest(): MetadataRoute.Manifest {
     // 長按 App 圖示出現的捷徑
     shortcuts: [
       { name: "速記", url: "/quick", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "語音速記", url: "/quick?voice=1", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: "日誌", url: "/journal", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: "剪藏網頁", url: "/news", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
     ],
