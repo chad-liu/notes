@@ -30,7 +30,9 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const path = request.nextUrl.pathname;
   // /s/<token> 是分享給沒有帳號的人看的筆記（注意不能寫成 "/s"，會連 /share、/search 都放行）
-  const isPublic = PUBLIC_PATHS.some((p) => path.startsWith(p)) || path.startsWith("/s/");
+  // /api/mcp/<金鑰> 是 Claude 的筆記連接器，用網址裡的金鑰辨識，不需要登入
+  const isPublic =
+    PUBLIC_PATHS.some((p) => path.startsWith(p)) || path.startsWith("/s/") || path.startsWith("/api/mcp/");
 
   if (!data?.claims && !isPublic) {
     // 記住原本要去的頁面（例如從手機分享進來），登入後回到那裡
